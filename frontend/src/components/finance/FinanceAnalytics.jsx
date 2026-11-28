@@ -265,36 +265,91 @@ function BreakdownChart({ title, data, type }) {
 }
 
 // ── Main ──────────────────────────────────────────────────────
-export function FinanceAnalytics({ transactions, categories = [], categoriesMap, accountsMap }) {
+export function FinanceAnalytics({
+    transactions,
+    categories = [],
+    categoriesMap,
+    accountsMap,
+    banks = [],
+    accounts = [],
+}) {
     const [gran,     setGran    ] = useState('month');
     const [dateFrom, setDateFrom] = useState(YEAR_START);
     const [dateTo,   setDateTo  ] = useState(TODAY);
     const [txType,   setTxType  ] = useState('expense');
+    const [bankFilter, setBankFilter] = useState('all');
+
+    const bankTransactions = useMemo(() => {
+        if (bankFilter === 'all') return transactions;
+
+        const accountsIds = new Set(
+            accounts
+                .filter(account =>
+                    bankFilter === 'none' ? account.bank_id == null : String(account.bank_id) === bankFilter
+                )
+                .map(account => String(account.id))
+        );
+
+        return transactions.filter(transaction =>
+            accountsIds.has(String(transaction.account_id))
+        );
+    }, [transactions, accounts, bankFilter]);
+
+    const bankBalance = useMemo(() => {
+        let balanceInKopecks = 0;
+
+        for (const transaction of bankTransactions) {
+            if (
+                !transaction.transaction_date ||
+                transaction.transaction_date > dateTo
+            ) {
+                continue;
+            }
+
+            const amountInKopecks = Math.round(
+                Number(transaction.amount) * 100
+            );
+
+            balanceInKopecks += transaction.replenishment
+                ? amountInKopecks
+                : -amountInKopecks;
+        }
+
+        return balanceInKopecks / 100;
+    }, [bankTransactions, dateTo]);
+
+    const balanceTitle = bankFilter === 'all'
+        ? 'Остаток по всем счетам'
+        : bankFilter === 'none'
+            ? 'Остаток по счетам без банка'
+            : `Остаток: ${
+                banks.find(bank => String(bank.id) === bankFilter)?.name ?? 'Банк'
+            }`;
 
     // ── Computed ──
-    const current  = useMemo(() => calcTotals(transactions, dateFrom, dateTo), [transactions, dateFrom, dateTo]);
+    const current  = useMemo(() => calcTotals(bankTransactions, dateFrom, dateTo), [bankTransactions, dateFrom, dateTo]);
     const prevPeriod = useMemo(() => getPreviousPeriod(dateFrom, dateTo) ?? { from: '', to: '' }, [dateFrom, dateTo]);
-    const previous = useMemo(() => calcTotals(transactions, prevPeriod.from, prevPeriod.to), [transactions, prevPeriod]);
+    const previous = useMemo(() => calcTotals(bankTransactions, prevPeriod.from, prevPeriod.to), [bankTransactions, prevPeriod]);
 
     const savRate  = current.income > 0 ? Math.round((current.income - current.expense) / current.income * 100) : null;
-    const monthly  = useMemo(() => calcMonthlyAvg(transactions, dateFrom, dateTo), [transactions, dateFrom, dateTo]);
-    const largest  = useMemo(() => findLargestTx(transactions, txType, dateFrom, dateTo, categoriesMap, accountsMap), [transactions, txType, dateFrom, dateTo, categoriesMap, accountsMap]);
+    const monthly  = useMemo(() => calcMonthlyAvg(bankTransactions, dateFrom, dateTo), [bankTransactions, dateFrom, dateTo]);
+    const largest  = useMemo(() => findLargestTx(bankTransactions, txType, dateFrom, dateTo, categoriesMap, accountsMap), [bankTransactions, txType, dateFrom, dateTo, categoriesMap, accountsMap]);
 
-    const timeSeries = useMemo(() => buildTimeSeries(transactions, gran, dateFrom, dateTo), [transactions, gran, dateFrom, dateTo]);
+    const timeSeries = useMemo(() => buildTimeSeries(bankTransactions, gran, dateFrom, dateTo), [bankTransactions, gran, dateFrom, dateTo]);
     const running    = useMemo(() => buildRunningTotal(timeSeries), [timeSeries]);
-    const dowData    = useMemo(() => buildDayOfWeek(transactions, txType, dateFrom, dateTo), [transactions, txType, dateFrom, dateTo]);
+    const dowData    = useMemo(() => buildDayOfWeek(bankTransactions, txType, dateFrom, dateTo), [bankTransactions, txType, dateFrom, dateTo]);
     // IDs категорий с show_analytics=false — исключаем только из графика по категориям
     const hiddenCatIds = useMemo(
         () => new Set(categories.filter(c => !c.show_analytics).map(c => c.id)),
         [categories]
     );
     const catData = useMemo(
-        () => buildGroupData(transactions, categoriesMap, 'category_id', txType, dateFrom, dateTo, hiddenCatIds),
-        [transactions, categoriesMap, txType, dateFrom, dateTo, hiddenCatIds]
+        () => buildGroupData(bankTransactions, categoriesMap, 'category_id', txType, dateFrom, dateTo, hiddenCatIds),
+        [bankTransactions, categoriesMap, txType, dateFrom, dateTo, hiddenCatIds]
     );
     const accData = useMemo(
-        () => buildGroupData(transactions, accountsMap, 'account_id', txType, dateFrom, dateTo),
-        [transactions, accountsMap, txType, dateFrom, dateTo]
+        () => buildGroupData(bankTransactions, accountsMap, 'account_id', txType, dateFrom, dateTo),
+        [bankTransactions, accountsMap, txType, dateFrom, dateTo]
     );
 
     const typeLabel = txType === 'expense' ? 'расходам' : 'доходам';
@@ -306,6 +361,31 @@ export function FinanceAnalytics({ transactions, categories = [], categoriesMap,
             {/* ── Управление периодом ── */}
             <div className="card" style={{ padding: '14px 18px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between' }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>Период анализа</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <label
+                        htmlFor="analytics-bank"
+                        style={{ fontSize: 13, color: 'var(--text-muted)' }}
+                    >
+                        Банк
+                    </label>
+
+                    <select
+                        id="analytics-bank"
+                        className="select"
+                        value={bankFilter}
+                        onChange={e => setBankFilter(e.target.value)}
+                        style={{ width: 200, maxWidth: '100%' }}
+                    >
+                        <option value="all">Все банки и счета</option>
+                        <option value="none">Без банка</option>
+
+                        {banks.map(bank => (
+                            <option key={bank.id} value={String(bank.id)}>
+                                {bank.name}
+                            </option>
+                        ))}
+                    </select>
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <input type="date" className="input" style={{ fontSize: 12, width: 140 }} value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
                     <span style={{ color: 'var(--text-faint)', fontSize: 12 }}>—</span>
@@ -313,6 +393,30 @@ export function FinanceAnalytics({ transactions, categories = [], categoriesMap,
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>
                     сравнение с {fmtDate(prevPeriod.from)} — {fmtDate(prevPeriod.to)}
+                </div>
+            </div>
+
+            <div className="card" style={{ padding: '18px 20px', marginBottom: 20 }}>
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                    {balanceTitle}
+                </div>
+
+                <div
+                    style={{
+                        marginTop: 8,
+                        fontSize: 28,
+                        fontWeight: 800,
+                        color: bankBalance >= 0 ? 'var(--brand)' : '#ef4444',
+                    }}
+                >
+                    {bankBalance.toLocaleString('ru-RU', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                    })} ₽
+                </div>
+
+                <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)' }}>
+                    На {fmtDate(dateTo)} · с учётом переводов между счетами
                 </div>
             </div>
 
@@ -334,7 +438,7 @@ export function FinanceAnalytics({ transactions, categories = [], categoriesMap,
                     sub={`пред. период: ${fmt(previous.expense)} ₽`}
                 />
                 <StatCard
-                    label="Баланс"
+                    label="Доходы минус расходы"
                     value={`${current.balance >= 0 ? '+' : '−'}${fmt(Math.abs(current.balance))} ₽`}
                     color={current.balance >= 0 ? '#3ee07a' : '#ef4444'}
                     delta={pctDelta(current.balance, previous.balance)}

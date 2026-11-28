@@ -1,8 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getTransactions } from '../api/finance/transactions.ts';
+import { getAllTransactions, getTransactions } from '../api/finance/transactions.ts';
 import { getCategories } from "../api/finance/categories.ts";
-import { getAccounts } from "../api/finance/accounts.ts";
+import { getAllAccounts, getAccounts } from "../api/finance/accounts.ts";
 import { FinanceAnalytics } from '../components/finance/FinanceAnalytics.jsx';
 import { Savings } from '../components/finance/Savings.jsx';
 import {FinanceModals} from "../components/finance/FinanceModals.jsx";
@@ -46,14 +46,14 @@ export default function FinancePage() {
     useEffect(() => {
         Promise.all([
             getCategories(),
-            getTransactions({ size: 500 }),
-            getAccounts(),
+            getAllTransactions(),
+            getAllAccounts(),
             getAllBanks(),
         ])
-            .then(([catRes, txRes, accRes, bankItems]) => {
+            .then(([catRes, transactions, accounts, bankItems]) => {
                 setCategories(catRes.items ?? []);
-                setAllTransactions(txRes.items ?? []);
-                setAccounts(accRes.items ?? []);
+                setAllTransactions(transactions);
+                setAccounts(accounts);
                 setBanks(bankItems);
             })
             .catch(err => setLoadError(
@@ -81,18 +81,7 @@ export default function FinancePage() {
         setRefreshError(null);
 
         try {
-            const transactions = [];
-            let page = 1;
-
-            while (true) {
-                const result = await getTransactions({ page, size: 500 });
-                transactions.push(...result.items);
-
-                if (page >= result.pages) break;
-
-                page += 1;
-            }
-
+            const transactions = await getAllTransactions();
             setAllTransactions(transactions);
         } catch {
             setRefreshError(
@@ -219,6 +208,8 @@ export default function FinancePage() {
                             categories={categories}
                             categoriesMap={categoriesMap}
                             accountsMap={accountsMap}
+                            banks={banks}
+                            accounts={accounts}
                         />
                     )}
 
