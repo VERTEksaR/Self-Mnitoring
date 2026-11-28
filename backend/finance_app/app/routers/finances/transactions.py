@@ -55,6 +55,9 @@ async def delete_transaction(transaction_id: int, session: AsyncSession = Depend
         logger.error(f"Транзакция с id {transaction_id} не была найдена")
         raise HTTPException(status_code=404, detail=f"Транзакция с id {transaction_id} не была найдена")
 
+    if transaction.transfer_id is not None:
+        raise HTTPException(status_code=409, detail="Это движение перевода. Удаляйте перевод целиком")
+
     await session.delete(transaction)
     await session.commit()
     await invalidate_cache(redis_object=await get_redis(),
@@ -91,6 +94,9 @@ async def change_transaction(transaction_id: int, transaction_data: TransactionC
     if not transaction:
         logger.error(f"Транзакция с id {transaction_id} не была найдена")
         raise HTTPException(status_code=404, detail=f"Транзакция с id {transaction_id} не была найдена")
+
+    if transaction.transfer_id is not None:
+        raise HTTPException(status_code=409, detail="Это движение перевода. Изменяйте перевод целиком")
 
     updated_data = transaction_data.model_dump(exclude_unset=True)
 

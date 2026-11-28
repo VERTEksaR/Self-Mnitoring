@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from backend.finance_app.app.db.models.finances.category import Category
     from backend.finance_app.app.db.models.finances.transaction import Transaction
     from backend.finance_app.app.db.models.finances.bank import Bank
+    from backend.finance_app.app.db.models.finances.transfer import Transfer
     from backend.finance_app.app.db.models.steam.steam import SteamUser
     from backend.finance_app.app.db.models.trainings.exercises import Exercises, TrainingExercises
     from backend.finance_app.app.db.models.trainings.trainings import Trainings
@@ -45,6 +46,7 @@ class User(Base):
     study_sessions: Mapped[List["StudySession"]] = relationship("StudySession",
                                                                 back_populates="user")
     banks: Mapped[List["Bank"]] = relationship("Bank", back_populates="user")
+    transfers: Mapped[List["Transfer"]] = relationship("Transfer", back_populates="user")
 
     def __str__(self):
         return self.email

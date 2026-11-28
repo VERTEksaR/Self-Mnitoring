@@ -32,14 +32,15 @@ class TransactionChange(BaseModel):
 
 class TransactionRead(BaseModel):
     id: int
-    destination: str
+    destination: str | None
     amount: Decimal
     cashback: Decimal
     replenishment: bool
     transaction_date: date
-    category_id: int
+    category_id: int | None
     account_id: int
     user_id: int
+    transfer_id: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from backend.finance_app.app.db.models.common.user import User
     from backend.finance_app.app.db.models.finances.transaction import Transaction
     from backend.finance_app.app.db.models.finances.bank import Bank
+    from backend.finance_app.app.db.models.finances.transfer import Transfer
 
 
 class AccountType(str, enum.Enum):
@@ -42,6 +43,15 @@ class Account(Base):
 
     bank_id: Mapped[int | None] = mapped_column(ForeignKey("banks.id", ondelete="RESTRICT"), nullable=True)
     bank: Mapped["Bank | None"] = relationship("Bank", back_populates="accounts")
+
+    outgoing_transfers: Mapped[List["Transfer"]] = relationship(
+        "Transfer", back_populates="source_account",
+        foreign_keys="Transfer.source_account_id", passive_deletes="all",
+    )
+    incoming_transfers: Mapped[List["Transfer"]] = relationship(
+        "Transfer", back_populates="target_account",
+        foreign_keys="Transfer.target_account_id", passive_deletes="all",
+    )
 
     __table_args__ = (UniqueConstraint("name", "user_id"),)
 
