@@ -1,11 +1,12 @@
 export interface Transaction {
     id: number;
-    destination: string;
+    destination: string | null;
+    transfer_id: number | null;
     amount: number;
     cashback: number;
     replenishment: boolean;
     transaction_date: string;
-    category_id: number;
+    category_id: number | null;
     account_id: number;
     user_id: number;
 }

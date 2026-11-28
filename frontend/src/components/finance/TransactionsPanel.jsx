@@ -2,18 +2,52 @@ import { useMemo, useState } from 'react';
 import { TransactionItem } from './items/TransactionItem.jsx';
 import { EmptyHint } from '../EmptyHint.jsx';
 import { dateLabel, daysAgoStr, groupByDate, PERIODS, todayStr, TX_LIMITS } from '../../utils/finance.ts';
+import { TransferItem } from './items/TransferItem.jsx';
 
 
-export function TransactionsPanel({ transactions, categoriesMap, selectedTransaction, onSelect, onAdd }) {
+export function TransactionsPanel({ transactions, categoriesMap, accountsMap, selectedTransaction, onSelect, onAdd, onSelectTransfer }) {
     const [txLimit, setTxLimit] = useState(5);
     const [periodFilter, setPeriodFilter] = useState('all');
 
+    const historyItems = useMemo(() => {
+        const ordinary = [];
+        const transfers = new Map();
+
+        for (const transaction of transactions) {
+            if (transaction.transfer_id == null) {
+                ordinary.push(transaction);
+                continue;
+            }
+
+            const transferId = transaction.transfer_id;
+
+            if (!transfers.has(transferId)) {
+                transfers.set(transferId, {
+                    ...transaction,
+                    isTransfer: true,
+                    source_account_id: null,
+                    target_account_id: null,
+                });
+            }
+
+            const item = transfers.get(transferId);
+
+            if (transaction.replenishment) {
+                item.target_account_id = transaction.account_id;
+            } else {
+                item.source_account_id = transaction.account_id;
+            }
+        }
+
+        return [...ordinary, ...transfers.values()];
+    }, [transactions]);
+
     const sortedTransactions = useMemo(
-        () => [...transactions].sort((a, b) => {
+        () => [...historyItems].sort((a, b) => {
         if (!a.transaction_date) return 1;
         if (!b.transaction_date) return -1;
         return b.transaction_date.localeCompare(a.transaction_date);
-    }),[transactions]
+    }),[historyItems]
     );
 
     const filteredByPeriod = useMemo(() => {
@@ -87,14 +121,24 @@ export function TransactionsPanel({ transactions, categoriesMap, selectedTransac
                             }}>
                                 {date === 'unknown' ? 'Без даты' : dateLabel(date)}
                             </div>
-                            {txs.map(t => (
-                                <TransactionItem
-                                    key={t.id} transaction={t}
-                                    onClick={() => onSelect(t)}
-                                    isSelected={selectedTransaction?.id === t.id}
-                                    categories={categoriesMap}
-                                />
-                            ))}
+                            {txs.map(item =>
+                                item.isTransfer ? (
+                                    <TransferItem
+                                        key={`transfer-${item.transfer_id}`}
+                                        transfer={item}
+                                        accountsMap={accountsMap}
+                                        onClick={() => onSelectTransfer(item.transfer_id)}
+                                    />
+                                ) : (
+                                    <TransactionItem
+                                        key={`transaction-${item.id}`}
+                                        transaction={item}
+                                        onClick={() => onSelect(item)}
+                                        isSelected={selectedTransaction?.id === item.id}
+                                        categories={categoriesMap}
+                                    />
+                                )
+                            )}
                         </div>
                     ))
                 )}

@@ -4,12 +4,13 @@ import { getCategories } from "../../../api/finance/categories.ts";
 import { getAccounts } from "../../../api/finance/accounts.ts";
 import { TransactionForm } from '../forms/TransactionForm.jsx';
 import {extractErrorMessage} from "../../../utils/errors.ts";
+import {createTransfer} from '../../../api/finance/transfers.ts';
 
 const fmt = (amount) =>
     Number(amount).toLocaleString('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 
-export function AddTransactionModel({ onClose, onSaved }) {
+export function AddTransactionModel({ onClose, onSaved, onTransferSaved }) {
     const [categories, setCategories] = useState([]);
     const [categoryId, setCategoryId] = useState('');
     const [accounts, setAccounts] = useState([]);
@@ -19,6 +20,9 @@ export function AddTransactionModel({ onClose, onSaved }) {
         amount: '', destination: '', replenishment: false,
         transaction_date: '', cashback: '',
     });
+    const [isTransfer, setIsTransfer] = useState(false);
+    const [targetAccountId, setTargetAccountId] = useState('');
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         getAccounts().then(res => setAccounts(res.items ?? []));
@@ -33,19 +37,55 @@ export function AddTransactionModel({ onClose, onSaved }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (saving) return;
+
         setError(null);
+
+        if (isTransfer) {
+            if (!accountId || !targetAccountId) {
+                setError('Выберите оба счёта');
+                return;
+            }
+
+            if (String(accountId) === String(targetAccountId)) {
+                setError('Счета списания и зачисления должны различаться');
+                return;
+            }
+        }
+
+        setSaving(true);
+
         try {
-            const res = await createTransaction({
-                ...form,
-                amount: Number(form.amount),
-                cashback: Number(form.cashback),
-                account_id: Number(accountId),
-                category_id: Number(categoryId),
-            });
-            onSaved(res);
-            onClose();
+            if (isTransfer) {
+                await createTransfer({
+                    source_account_id: Number(accountId),
+                    target_account_id: Number(targetAccountId),
+                    amount: String(form.amount),
+                    transfer_date: form.transaction_date,
+                    destination: form.destination.trim() || null,
+                });
+            } else {
+                const transaction = await createTransaction({
+                    ...form,
+                    amount: Number(form.amount),
+                    cashback: Number(form.cashback),
+                    account_id: Number(accountId),
+                    category_id: Number(categoryId),
+                });
+
+                onSaved(transaction);
+            }
         } catch (err) {
-            setError(extractErrorMessage(err, 'Не удалось сохранить транзакцию'));
+            setError(extractErrorMessage(err, 'Не удалось сохранить операцию'));
+            setSaving(false);
+            return;
+        }
+
+        onClose();
+
+        if (isTransfer) {
+            await onTransferSaved();
         }
     };
 
@@ -56,6 +96,9 @@ export function AddTransactionModel({ onClose, onSaved }) {
             accountId={accountId} categoryId={categoryId}
             setAccountId={setAccountId} setCategoryId={setCategoryId}
             onSubmit={handleSubmit} onClose={onClose} error={error}
+            allowTransfer isTransfer={isTransfer} setIsTransfer={setIsTransfer}
+            targetAccountId={targetAccountId} setTargetAccountId={setTargetAccountId}
+            saving={saving}
         />
     );
 }
@@ -82,6 +125,7 @@ export function EditTransactionModel({ transaction, onClose, onSaved }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
         setError(null);
         try {
             const res = await updateTransaction(transaction.id, {

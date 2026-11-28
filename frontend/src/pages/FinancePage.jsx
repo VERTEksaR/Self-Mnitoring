@@ -26,6 +26,7 @@ export default function FinancePage() {
     const [activeSection, setActiveSection] = useState('overview');
 
     const [selectedTransaction, setSelectedTransaction] = useState(null);
+    const [selectedTransferId, setSelectedTransferId] = useState(null);
     const [addTransaction, setAddTransaction] = useState(null);
     const [editTransaction, setEditTransaction] = useState(null);
     const [selectedCategory, setSelectedCategory] = useState(null);
@@ -34,6 +35,7 @@ export default function FinancePage() {
     const [addAccount, setAddAccount] = useState(null);
 
     const [banks, setBanks] = useState([]);
+    const [refreshError, setRefreshError] = useState(null);
 
     const handleLogout = () => {
         localStorage.removeItem('access_token');
@@ -75,6 +77,29 @@ export default function FinancePage() {
         { id: 'analytics',  label: 'Аналитика'},
         { id: 'savings',    label: 'Накопления'},
     ];
+    const refreshAfterTransfer = async () => {
+        setRefreshError(null);
+
+        try {
+            const transactions = [];
+            let page = 1;
+
+            while (true) {
+                const result = await getTransactions({ page, size: 500 });
+                transactions.push(...result.items);
+
+                if (page >= result.pages) break;
+
+                page += 1;
+            }
+
+            setAllTransactions(transactions);
+        } catch {
+            setRefreshError(
+                'Операция с переводом выполнена, но обновить список не удалось. Повторите обновление.'
+            );
+        }
+    };
 
     if (loading) return <div className="loading">Загрузка...</div>;
     if (loadError) return <div className="loading">{loadError}</div>;
@@ -135,6 +160,18 @@ export default function FinancePage() {
 
                 {/* Main */}
                 <main className="finance-main">
+                    {refreshError && (
+                        <div className="card" role="alert" style={{ padding: 16, marginBottom: 16 }}>
+                            <p>{refreshError}</p>
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={refreshAfterTransfer}
+                            >
+                                Обновить данные
+                            </button>
+                        </div>
+                    )}
                     {activeSection === 'overview' && (
                         <>
                             <FinanceSummaryCard transactions={allTransactions} />
@@ -153,7 +190,9 @@ export default function FinancePage() {
                                     categoriesMap={categoriesMap}
                                     selectedTransaction={selectedTransaction}
                                     onSelect={setSelectedTransaction}
+                                    onSelectTransfer={setSelectedTransferId}
                                     onAdd={() => setAddTransaction({})}
+                                    accountsMap={accountsMap}
                                 />
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                                     <AccountsPanel
@@ -190,6 +229,8 @@ export default function FinancePage() {
             </div>
 
             <FinanceModals
+                selectedTransferId={selectedTransferId}
+                setSelectedTransferId={setSelectedTransferId}
                 selectedTransaction={selectedTransaction} setSelectedTransaction={setSelectedTransaction}
                 addTransaction={addTransaction} setAddTransaction={setAddTransaction}
                 editTransaction={editTransaction} setEditTransaction={setEditTransaction}
@@ -199,7 +240,7 @@ export default function FinancePage() {
                 addAccount={addAccount} setAddAccount={setAddAccount}
                 categoriesMap={categoriesMap} accountsMap={accountsMap}
                 setAllTransactions={setAllTransactions} setCategories={setCategories} setAccounts={setAccounts}
-                banks={banks}
+                banks={banks} onTransferSaved={refreshAfterTransfer}
             />
         </div>
     );

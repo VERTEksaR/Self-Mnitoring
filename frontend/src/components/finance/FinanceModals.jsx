@@ -4,10 +4,12 @@ import { AccountModel, AddAccountModel } from './modals/AccountModel.jsx';
 import { deleteTransaction } from '../../api/finance/transactions.ts';
 import { deleteCategory } from '../../api/finance/categories.ts';
 import { deleteAccount } from '../../api/finance/accounts.ts';
+import { TransferModel } from './modals/TransferModel.jsx';
 
 const errText = (e) => e?.response?.data?.detail ?? 'Не удалось удалить. Попробуйте ещё раз.';
 
 export function FinanceModals({
+      selectedTransferId, setSelectedTransferId,
       selectedTransaction, setSelectedTransaction,
       addTransaction, setAddTransaction,
       editTransaction, setEditTransaction,
@@ -17,9 +19,18 @@ export function FinanceModals({
       addAccount, setAddAccount,
       categoriesMap, accountsMap,
       setAllTransactions, setCategories, setAccounts,
-      banks
+      banks, onTransferSaved,
                               }) {
     return <>
+        {selectedTransferId != null && (
+            <TransferModel
+                key={selectedTransferId}
+                transferId={selectedTransferId}
+                onChanged={onTransferSaved}
+                accountsMap={accountsMap}
+                onClose={() => setSelectedTransferId(null)}
+            />
+        )}
         {selectedTransaction && (
                 <TransactionModel transaction={selectedTransaction}
                     onClose={() => setSelectedTransaction(null)}
@@ -30,7 +41,8 @@ export function FinanceModals({
             )}
             {addTransaction && (
                 <AddTransactionModel onClose={() => setAddTransaction(null)}
-                    onSaved={(tx) => setAllTransactions(p => [tx, ...p])} />
+                    onSaved={(tx) => setAllTransactions(p => [tx, ...p])}
+                    onTransferSaved={onTransferSaved} />
             )}
             {editTransaction && (
                 <EditTransactionModel transaction={editTransaction}
