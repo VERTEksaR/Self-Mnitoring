@@ -178,6 +178,7 @@ async def get_transactions(page: PageNumber = 1, size: PageSize = 10, filters: T
 
     result = await session.execute(
         select(Transaction).where(*conditions)
+        .order_by(Transaction.id)
         .offset((page - 1) * size)
         .limit(size)
     )

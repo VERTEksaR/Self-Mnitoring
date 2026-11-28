@@ -231,6 +231,7 @@ async def get_accounts(page: PageNumber = 1, size: PageSize = 10, name: str = ''
     result = await session.execute(
         select(Account)
         .where((Account.name.like(f"%{name}%")) & (Account.user_id == current_user.user_id))
+        .order_by(Account.id)
         .offset((page - 1) * size)
         .limit(size)
     )

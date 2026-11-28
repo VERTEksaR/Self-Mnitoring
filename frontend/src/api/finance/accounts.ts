@@ -13,6 +13,20 @@ export async function getAccounts(params: AccountFilter = {}): Promise<Page<Acco
     return response.data;
 }
 
+export async function getAllAccounts(): Promise<Account[]> {
+    const accounts: Account[] = [];
+    let page = 1;
+
+    while (true) {
+        const result = await getAccounts({ page, size: 100 });
+        accounts.push(...result.items);
+
+        if (page >= result.pages) return accounts;
+
+        page += 1;
+    }
+}
+
 export async function getAccountsSavings(): Promise<AccountSavings[]> {
     const response = await api.get("accounts/savings/");
     return response.data;

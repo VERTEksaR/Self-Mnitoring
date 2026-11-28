@@ -12,6 +12,20 @@ export async function getTransactions(params: TransactionFilter = {}): Promise<P
     return response.data;
 }
 
+export async function getAllTransactions(): Promise<Transaction[]> {
+    const transactions: Transaction[] = [];
+    let page = 1;
+
+    while (true) {
+        const result = await getTransactions({ page, size: 500 });
+        transactions.push(...result.items);
+
+        if (page >= result.pages) return transactions;
+
+        page += 1;
+    }
+}
+
 export async function deleteTransaction(transaction_id: number): Promise<void> {
     await api.delete(`transactions/${transaction_id}/`);
 }
