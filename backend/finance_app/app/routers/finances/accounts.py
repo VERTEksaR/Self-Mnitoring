@@ -43,11 +43,11 @@ async def get_balances_accounts(
             Account.id.label('account_id'),
             Account.name.label('account_name'),
             func.coalesce(func.sum(case(
-                (Transaction.replenishment.is_(True), Transaction.amount),
+                ((Transaction.replenishment.is_(True) &  Transaction.transfer_id.is_(None)), Transaction.amount),
                 else_=0
             )), 0).label('income'),
             func.coalesce(func.sum(case(
-                (Transaction.replenishment.is_(False), Transaction.amount),
+                ((Transaction.replenishment.is_(False) & Transaction.transfer_id.is_(None)), Transaction.amount),
                 else_=0
             )), 0).label('expense'),
             func.coalesce(func.sum(case(

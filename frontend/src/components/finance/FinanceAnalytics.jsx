@@ -45,7 +45,7 @@ function bucketLabel(key, gran) {
 
 function filterByPeriod(transactions, dateFrom, dateTo) {
     return transactions.filter(t =>
-        t.transaction_date && t.transaction_date >= dateFrom && t.transaction_date <= dateTo
+        t.transfer_id == null && t.transaction_date && t.transaction_date >= dateFrom && t.transaction_date <= dateTo
     );
 }
 
