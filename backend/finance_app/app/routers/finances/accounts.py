@@ -10,12 +10,14 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy import select, func, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.finance_app.app.db.models.finances.bank import Bank
 from backend.finance_app.app.db.redis import get_redis
 from backend.finance_app.app.dependencies.auth import get_finances
 from backend.finance_app.app.db.session import get_session
 from backend.finance_app.app.db.models import Account, Transaction, ModulesUsers, AccountType
 from backend.finance_app.app.schemas.finances.account import AccountRead, AccountCreate, AccountBalancesRead, AccountChange
 from backend.finance_app.app.schemas.common.common import Page, PageNumber, PageSize
+from backend.finance_app.app.utils.check_availability import check_availability
 from backend.finance_app.app.utils.commit import commit_or_conflict
 from backend.finance_app.app.utils.redis_cache_key import make_cache_key, invalidate_cache, safe_get, safe_set
 
@@ -41,11 +43,11 @@ async def get_balances_accounts(
             Account.id.label('account_id'),
             Account.name.label('account_name'),
             func.coalesce(func.sum(case(
-                (Transaction.replenishment.is_(True), Transaction.amount),
+                ((Transaction.replenishment.is_(True) &  Transaction.transfer_id.is_(None)), Transaction.amount),
                 else_=0
             )), 0).label('income'),
             func.coalesce(func.sum(case(
-                (Transaction.replenishment.is_(False), Transaction.amount),
+                ((Transaction.replenishment.is_(False) & Transaction.transfer_id.is_(None)), Transaction.amount),
                 else_=0
             )), 0).label('expense'),
             func.coalesce(func.sum(case(
@@ -104,9 +106,11 @@ async def get_savings_accounts(session: AsyncSession = Depends(get_session), cur
             Account.goal_amount,
             func.coalesce(func.sum(case(
                 (Transaction.replenishment.is_(True), Transaction.amount),
-                else_=-Transaction.amount
+                (Transaction.replenishment.is_(False), -Transaction.amount),
+                else_=0
             )), 0).label('balance')
         )
+        .outerjoin(Transaction, (Transaction.account_id == Account.id) & (Transaction.user_id == current_user.user_id))
         .where(
             Account.user_id == current_user.user_id,
             Account.account_type == AccountType.SAVINGS,
@@ -146,6 +150,10 @@ async def change_account(account_id: int, data: AccountChange, session: AsyncSes
 
     updated_data = data.model_dump(exclude_unset=True)
 
+    if updated_data.get("bank_id") is not None:
+        await check_availability(updated_data.get("bank_id"), current_user.user_id, Bank, session)
+
+
     for field, value in updated_data.items():
         setattr(account, field, value)
 
@@ -168,9 +176,15 @@ async def delete_account(account_id: int, session: AsyncSession = Depends(get_se
         logger.error(f"Счет с id {account_id} не был найден")
         raise HTTPException(status_code=404, detail=f"Счет с id {account_id} не был найден")
 
+    has_transactions = await session.scalar(
+        select(func.count()).select_from(Transaction).where(Transaction.account_id == account_id)
+    )
+    if has_transactions:
+        raise HTTPException(status_code=409, detail="Нельзя удалить счёт, по которому есть транзакции")
+
     await session.delete(account)
     await commit_or_conflict(session, "Нельзя удалить счёт: по нему есть транзакции")
-    logger.info(f"С чет с id {account_id} был удален")
+    logger.info(f"Счет с id {account_id} был удален")
     await invalidate_cache(redis_object=await get_redis(),
                            prefix="accounts",
                            user_id=current_user.user_id)
@@ -179,6 +193,9 @@ async def delete_account(account_id: int, session: AsyncSession = Depends(get_se
 
 @router.post("/", response_model=AccountRead, status_code=201)
 async def create_account(account_data: AccountCreate, session: AsyncSession = Depends(get_session), current_user: ModulesUsers = Depends(get_finances)):
+    if account_data.bank_id is not None:
+        await check_availability(account_data.bank_id, current_user.user_id, Bank, session)
+
     account = Account(**account_data.model_dump(), user_id=current_user.user_id)
     session.add(account)
     await commit_or_conflict(session, f"Счёт «{account.name}» уже есть")
@@ -212,7 +229,11 @@ async def get_accounts(page: PageNumber = 1, size: PageSize = 10, name: str = ''
         }
 
     result = await session.execute(
-        select(Account).where((Account.name.like(f"%{name}%")) & (Account.user_id == current_user.user_id))
+        select(Account)
+        .where((Account.name.like(f"%{name}%")) & (Account.user_id == current_user.user_id))
+        .order_by(Account.id)
+        .offset((page - 1) * size)
+        .limit(size)
     )
     accounts = result.scalars().all()
     pages = ceil(total / size) if total > 0 else 1
