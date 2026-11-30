@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createTransaction, updateTransaction } from "../../../api/finance/transactions.ts";
-import { getCategories } from "../../../api/finance/categories.ts";
+import { getAllCategories } from "../../../api/finance/categories.ts";
 import { getAccounts } from "../../../api/finance/accounts.ts";
 import { TransactionForm } from '../forms/TransactionForm.jsx';
 import {extractErrorMessage} from "../../../utils/errors.ts";
@@ -26,7 +26,7 @@ export function AddTransactionModel({ onClose, onSaved, onTransferSaved }) {
 
     useEffect(() => {
         getAccounts().then(res => setAccounts(res.items ?? []));
-        getCategories().then(res => setCategories(res.items ?? []));
+        getAllCategories().then(items => setCategories(items));
     }, []);
 
     useEffect(() => {
@@ -120,7 +120,7 @@ export function EditTransactionModel({ transaction, onClose, onSaved }) {
 
     useEffect(() => {
         getAccounts().then(res => setAccounts(res.items ?? []));
-        getCategories().then(res => setCategories(res.items ?? []));
+        getAllCategories().then(items => setCategories(items));
     }, []);
 
     const handleSubmit = async (e) => {

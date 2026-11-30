@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllTransactions, getTransactions } from '../api/finance/transactions.ts';
-import { getCategories } from "../api/finance/categories.ts";
+import { getAllCategories } from "../api/finance/categories.ts";
 import { getAllAccounts, getAccounts } from "../api/finance/accounts.ts";
 import { FinanceAnalytics } from '../components/finance/FinanceAnalytics.jsx';
 import { Savings } from '../components/finance/Savings.jsx';
@@ -45,13 +45,13 @@ export default function FinancePage() {
 
     useEffect(() => {
         Promise.all([
-            getCategories(),
+            getAllCategories(),
             getAllTransactions(),
             getAllAccounts(),
             getAllBanks(),
         ])
             .then(([catRes, transactions, accounts, bankItems]) => {
-                setCategories(catRes.items ?? []);
+                setCategories(catRes);
                 setAllTransactions(transactions);
                 setAccounts(accounts);
                 setBanks(bankItems);
