@@ -26,6 +26,8 @@ export default defineConfig({
       '/steam/ach-detail': 'http://localhost:8000',
       '/steam/news': 'http://localhost:8000',
       '/languages': 'http://localhost:8000',
+      '/banks': 'http://localhost:8000',
+      '/transfers': 'http://localhost:8000',
     },
   },
 });
