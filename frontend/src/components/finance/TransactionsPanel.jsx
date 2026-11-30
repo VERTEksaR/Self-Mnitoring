@@ -6,7 +6,7 @@ import { TransferItem } from './items/TransferItem.jsx';
 
 
 export function TransactionsPanel({ transactions, categoriesMap, accountsMap, selectedTransaction, onSelect, onAdd, onSelectTransfer }) {
-    const [txLimit, setTxLimit] = useState(5);
+    const [txLimit, setTxLimit] = useState(25);
     const [periodFilter, setPeriodFilter] = useState('all');
 
     const historyItems = useMemo(() => {
@@ -57,9 +57,9 @@ export function TransactionsPanel({ transactions, categoriesMap, accountsMap, se
         return sortedTransactions;
     }, [sortedTransactions, periodFilter]);
 
-    const visibleTransactions = periodFilter === 'all'
-        ? filteredByPeriod.slice(0, txLimit)
-        : filteredByPeriod;
+    const visibleTransactions = txLimit  === 'all'
+        ? filteredByPeriod
+        : filteredByPeriod.slice(0, txLimit);
 
     const groupedTransactions = useMemo(
         () => groupByDate(visibleTransactions),
@@ -74,18 +74,33 @@ export function TransactionsPanel({ transactions, categoriesMap, accountsMap, se
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-strong)' }}>Операции</span>
                         <span className="section-count">{filteredByPeriod.length}</span>
                     </div>
-                    {periodFilter === 'all' && (
-                        <div style={{ display: 'flex', gap: 5 }}>
-                            {TX_LIMITS.map(n => (
-                                <button key={n} onClick={() => setTxLimit(n)} style={{
-                                    padding: '3px 9px', borderRadius: 6, border: '1px solid var(--border)',
-                                    fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                                    background: txLimit === n ? 'var(--brand)' : 'var(--surface-sunken)',
-                                    color: txLimit === n ? '#fff' : 'var(--text-muted)',
-                                }}>{n}</button>
-                            ))}
-                        </div>
-                    )}
+                    <div style={{ display: 'flex', gap: 5 }}>
+                        {TX_LIMITS.map(option => (
+                            <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => setTxLimit(option.value)}
+                                aria-pressed={txLimit === option.value}
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: 6,
+                                    border: '1px solid var(--border)',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    fontFamily: 'inherit',
+                                    background: txLimit === option.value
+                                        ? 'var(--brand)'
+                                        : 'var(--surface-sunken)',
+                                    color: txLimit === option.value
+                                        ? '#fff'
+                                        : 'var(--text-muted)',
+                                }}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
                 </div>
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {PERIODS.map(p => (

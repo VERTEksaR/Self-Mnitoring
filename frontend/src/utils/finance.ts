@@ -48,7 +48,11 @@ export function groupByDate(transactions: [Transaction]) {
 }
 
 export const SECTION_LIMIT = 5;
-export const TX_LIMITS = [5, 10, 20];
+export const TX_LIMITS = [
+    { value: 25, label: '25' },
+    { value: 50, label: '50' },
+    { value: 'all', label: 'Все' }
+];
 export const PERIODS = [
     { id: 'today', label: 'Сегодня' },
     { id: 'week',  label: 'Неделя'  },
