@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useLayoutEffect, useRef } from 'react';
 import { TransactionItem } from './items/TransactionItem.jsx';
 import { EmptyHint } from '../EmptyHint.jsx';
 import { dateLabel, daysAgoStr, groupByDate, PERIODS, todayStr, TX_LIMITS } from '../../utils/finance.ts';
@@ -8,6 +8,10 @@ import { TransferItem } from './items/TransferItem.jsx';
 export function TransactionsPanel({ transactions, categoriesMap, accountsMap, selectedTransaction, onSelect, onAdd, onSelectTransfer }) {
     const [txLimit, setTxLimit] = useState(25);
     const [periodFilter, setPeriodFilter] = useState('all');
+
+    const panelRef = useRef(null);
+    const headerRef = useRef(null);
+    const [panelHeight, setPanelHeight] = useState(null);
 
     const historyItems = useMemo(() => {
         const ordinary = [];
@@ -66,9 +70,42 @@ export function TransactionsPanel({ transactions, categoriesMap, accountsMap, se
         [visibleTransactions]
     );
 
+    useLayoutEffect(() => {
+        const panel = panelRef.current;
+        const header = headerRef.current;
+
+        if (!panel || !header) return;
+
+        const updateHeight = () => {
+            const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+
+            const top = panel.getBoundingClientRect().top;
+            const minimumHeight = header.offsetHeight + 180;
+
+            setPanelHeight(
+                Math.max(minimumHeight, Math.floor(viewportHeight - top - 24))
+            );
+        };
+
+        const observer = new ResizeObserver(updateHeight);
+        observer.observe(header);
+
+        updateHeight();
+        window.addEventListener('resize', updateHeight);
+        window.visualViewport?.addEventListener('resize', updateHeight);
+
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('resize', updateHeight);
+            window.visualViewport?.removeEventListener('resize', updateHeight);
+        };
+    }, []);
+
     return (
-        <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+        <div ref={panelRef}
+                className="card transactions-panel"
+                style={{ height: panelHeight ?? undefined }}>
+            <div ref={headerRef} style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-strong)' }}>Операции</span>

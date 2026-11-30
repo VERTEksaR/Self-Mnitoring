@@ -742,3 +742,22 @@ body.ln-body {
     top: 4px;
     right: 4px;
 }
+
+.transactions-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.transactions-panel > div:first-child {
+    flex-shrink: 0;
+}
+
+.transactions-panel > .tx-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
