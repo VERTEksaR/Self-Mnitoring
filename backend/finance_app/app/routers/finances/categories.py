@@ -135,6 +135,7 @@ async def get_categories(page: PageNumber = 1, size: PageSize = 10, name: str = 
     result = await session.execute(
         select(Category)
         .where((Category.name.like(f"%{name}%")) & (Category.user_id == current_user.user_id))
+        .order_by(Category.id)
         .offset((page - 1) * size)
         .limit(size)
     )
