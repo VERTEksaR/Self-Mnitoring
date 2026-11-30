@@ -53,7 +53,8 @@ class Account(Base):
         foreign_keys="Transfer.target_account_id", passive_deletes="all",
     )
 
-    __table_args__ = (UniqueConstraint("name", "user_id"),)
+    __table_args__ = (UniqueConstraint("name", "user_id", "bank_id", name="uq_accounts_name_user_bank",
+                                       postgresql_nulls_not_distinct=True),)
 
     def __str__(self):
         return self.name
