@@ -59,3 +59,38 @@ export const PERIODS = [
     { id: 'month', label: 'Месяц'   },
     { id: 'all',   label: 'Всё'     },
 ];
+
+export function lastYearPeriod() {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Moscow",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(new Date());
+
+    const getPart = (type: string) =>
+        Number(parts.find(part => part.type === type)!.value);
+
+    const year = getPart("year");
+    const month = getPart("month");
+    const day = getPart("day");
+
+    const today = new Date(Date.UTC(year, month - 1, day));
+
+    const lastDayOfPreviousYearMonth = new Date(
+        Date.UTC(year - 1, month, 0)
+    ).getUTCDate();
+
+    const start = new Date(Date.UTC(
+        year - 1,
+        month - 1,
+        Math.min(day, lastDayOfPreviousYearMonth)
+    ));
+
+    start.setUTCDate(start.getUTCDate() + 1);
+
+    return {
+        from: start.toISOString().slice(0, 10),
+        to: today.toISOString().slice(0, 10),
+    };
+}

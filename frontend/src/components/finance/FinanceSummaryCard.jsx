@@ -1,8 +1,22 @@
 import { useMemo } from 'react';
-import { fmt } from '../../utils/finance.ts';
+import { fmt, lastYearPeriod  } from '../../utils/finance.ts';
 
 
 export function FinanceSummaryCard({ transactions, accountBalances = [], balancesLoading, balancesError }) {
+    const { from, to } = lastYearPeriod();
+
+    const annualTransactions = useMemo(
+        () => transactions.filter(transaction =>
+            transaction.transfer_id == null &&
+            transaction.transaction_date &&
+            transaction.transaction_date >= from &&
+            transaction.transaction_date <= to
+        ),
+        [transactions, from, to]
+    );
+
+    const formatDate = value => value.split('-').reverse().join('.');
+    
     const totalBalance = useMemo(
         () => accountBalances.reduce(
             (sum, account) => sum + Math.round(Number(account.balance) * 100),
@@ -53,16 +67,16 @@ export function FinanceSummaryCard({ transactions, accountBalances = [], balance
                 {[
                     {
                         label: 'Доходы',
-                        value: transactions
-                            .filter(t => t.transfer_id == null && t.replenishment)
-                            .reduce((sum, t) => sum + Number(t.amount), 0),
+                        value: annualTransactions
+                            .filter(t => t.replenishment)
+                            .reduce((sum, t) => sum + Math.round(Number(t.amount) * 100), 0) / 100,
                         color: 'var(--brand)'
                     },
                     {
                         label: 'Расходы',
-                        value: transactions
-                            .filter(t => t.transfer_id == null && !t.replenishment)
-                            .reduce((sum, t) => sum + Number(t.amount), 0),
+                        value: annualTransactions
+                            .filter(t => !t.replenishment)
+                            .reduce((sum, t) => sum + Math.round(Number(t.amount) * 100), 0) / 100,
                         color: '#ef4444'
                     },
                 ].map(item => (
@@ -80,6 +94,17 @@ export function FinanceSummaryCard({ transactions, accountBalances = [], balance
                             fontFamily: 'JetBrains Mono,monospace'
                         }}>
                             {fmt(item.value)} ₽
+                        </div>
+                        <div
+                            style={{
+                                marginTop: 4,
+                                fontSize: 11,
+                                color: 'var(--text-muted)',
+                            }}
+                        >
+                            Последние 12 месяцев
+                            <br />
+                            {formatDate(from)} — {formatDate(to)}
                         </div>
                     </div>
                 ))}
