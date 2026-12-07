@@ -1,8 +1,8 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllTransactions, getTransactions } from '../api/finance/transactions.ts';
 import { getCategories } from "../api/finance/categories.ts";
-import { getAllAccounts, getAccounts } from "../api/finance/accounts.ts";
+import { getAllAccounts, getAccounts, getAccountBalances } from "../api/finance/accounts.ts";
 import { FinanceAnalytics } from '../components/finance/FinanceAnalytics.jsx';
 import { Savings } from '../components/finance/Savings.jsx';
 import {FinanceModals} from "../components/finance/FinanceModals.jsx";
@@ -37,6 +37,12 @@ export default function FinancePage() {
     const [banks, setBanks] = useState([]);
     const [refreshError, setRefreshError] = useState(null);
 
+    const [accountBalances, setAccountBalances] = useState([]);
+    const [balancesLoading, setBalancesLoading] = useState(true);
+    const [balancesError, setBalancesError] = useState(null);
+
+    const balancesRequest = useRef(0);
+
     const handleLogout = () => {
         localStorage.removeItem('access_token');
         localStorage.removeItem('user_id');
@@ -63,6 +69,47 @@ export default function FinancePage() {
             ))
             .finally(() => setLoading(false));
     }, []);
+
+    useEffect(() => {
+        if (loading || loadError) return;
+
+        const requestId = ++balancesRequest.current;
+        let cancelled = false;
+
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Moscow',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).formatToParts(new Date());
+
+        const getPart = type => parts.find(part => part.type === type).value;
+        const today = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
+
+        setBalancesLoading(true);
+        setBalancesError(null);
+
+        getAccountBalances(today)
+            .then(items => {
+                if (!cancelled && requestId === balancesRequest.current) {
+                    setAccountBalances(items);
+                }
+            })
+            .catch(() => {
+                if (!cancelled && requestId === balancesRequest.current) {
+                    setBalancesError('Не удалось загрузить остатки счетов');
+                }
+            })
+            .finally(() => {
+                if (!cancelled && requestId === balancesRequest.current) {
+                    setBalancesLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [loading, loadError, accounts, allTransactions]);
 
     const categoriesMap = useMemo(
         () => Object.fromEntries(categories.map(c => [c.id, c.name])), [categories]
@@ -163,7 +210,12 @@ export default function FinancePage() {
                     )}
                     {activeSection === 'overview' && (
                         <>
-                            <FinanceSummaryCard transactions={allTransactions} />
+                            <FinanceSummaryCard
+                                transactions={allTransactions}
+                                accountBalances={accountBalances}
+                                balancesLoading={balancesLoading}
+                                balancesError={balancesError}
+                            />
 
                             {/* ── Кнопки создания ── */}
                             <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
@@ -188,6 +240,9 @@ export default function FinancePage() {
                                         accounts={accounts}
                                         selectedAccount={selectedAccount}
                                         onSelect={setSelectedAccount}
+                                        accountBalances={accountBalances}
+                                        balancesLoading={balancesLoading}
+                                        balancesError={balancesError}
                                         onAdd={() => setAddAccount({})}
                                     />
                                     <CategoriesPanel

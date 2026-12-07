@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import {
     ResponsiveContainer,
     LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
     BarChart, Bar, Cell, ReferenceLine,
 } from 'recharts';
+import { getAccountBalances } from '../../api/finance/accounts.ts';
 
 // ── Constants ─────────────────────────────────────────────────
 const toLocalISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -279,6 +280,36 @@ export function FinanceAnalytics({
     const [txType,   setTxType  ] = useState('expense');
     const [bankFilter, setBankFilter] = useState('all');
 
+    const [dateBalances, setDateBalances] = useState([]);
+    const [balanceLoading, setBalanceLoading] = useState(true);
+    const [balanceError, setBalanceError] = useState(null);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        setBalanceLoading(true);
+        setBalanceError(null);
+
+        if (!dateTo) {
+            setBalanceError('Выберите конечную дату');
+            setBalanceLoading(false);
+            return;
+        }
+
+        getAccountBalances(dateTo)
+            .then(items => {
+                if (!cancelled) setDateBalances(items);
+            })
+            .catch(() => {
+                if (!cancelled) setBalanceError('Ошибка загрузки данных');
+            })
+            .finally(() => {
+                if (!cancelled) setBalanceLoading(false);
+            });
+        
+            return () => { cancelled = true; };
+    }, [dateTo, accounts, transactions]);
+
     const bankTransactions = useMemo(() => {
         if (bankFilter === 'all') return transactions;
 
@@ -296,27 +327,25 @@ export function FinanceAnalytics({
     }, [transactions, accounts, bankFilter]);
 
     const bankBalance = useMemo(() => {
-        let balanceInKopecks = 0;
+        const accountIds = new Set(
+            accounts
+                .filter(account =>
+                    bankFilter === 'all' ||
+                    (bankFilter === 'none'
+                        ? account.bank_id == null
+                        : String(account.bank_id) === bankFilter)
+                )
+                .map(account => String(account.id))
+        );
 
-        for (const transaction of bankTransactions) {
-            if (
-                !transaction.transaction_date ||
-                transaction.transaction_date > dateTo
-            ) {
-                continue;
-            }
-
-            const amountInKopecks = Math.round(
-                Number(transaction.amount) * 100
-            );
-
-            balanceInKopecks += transaction.replenishment
-                ? amountInKopecks
-                : -amountInKopecks;
-        }
-
-        return balanceInKopecks / 100;
-    }, [bankTransactions, dateTo]);
+        return dateBalances
+            .filter(account => accountIds.has(String(account.account_id)))
+            .reduce(
+                (sum, account) =>
+                    sum + Math.round(Number(account.balance) * 100),
+                0
+            ) / 100;
+    }, [dateBalances, accounts, bankFilter]);
 
     const balanceTitle = bankFilter === 'all'
         ? 'Остаток по всем счетам'
@@ -409,14 +438,19 @@ export function FinanceAnalytics({
                         color: bankBalance >= 0 ? 'var(--brand)' : '#ef4444',
                     }}
                 >
-                    {bankBalance.toLocaleString('ru-RU', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                    })} ₽
+                    {balanceLoading
+                        ? 'Загрузка…'
+                        : balanceError
+                            ? 'Нет данных'
+                            : `${bankBalance.toLocaleString('ru-RU', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                            })} ₽`}
                 </div>
 
                 <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)' }}>
-                    На {fmtDate(dateTo)} · с учётом переводов между счетами
+                    {balanceError
+                        ?? `На ${fmtDate(dateTo)} · с учётом подтверждённых остатков и переводов`}
                 </div>
             </div>
 

@@ -2,13 +2,14 @@ import { useMemo } from 'react';
 import { fmt } from '../../utils/finance.ts';
 
 
-export function FinanceSummaryCard({ transactions }) {
+export function FinanceSummaryCard({ transactions, accountBalances = [], balancesLoading, balancesError }) {
     const totalBalance = useMemo(
-        () => transactions.reduce((s, tx) => tx.replenishment ? s + Number(tx.amount) : s - Number(tx.amount), 0),
-        [transactions]
+        () => accountBalances.reduce(
+            (sum, account) => sum + Math.round(Number(account.balance) * 100),
+            0
+        ) / 100,
+        [accountBalances]
     );
-
-    if (transactions.length === 0) return null;
 
     return (
         <div className="card" style={{
@@ -38,10 +39,14 @@ export function FinanceSummaryCard({ transactions }) {
                     fontFamily: 'JetBrains Mono, monospace',
                     letterSpacing: '-.02em'
                 }}>
-                    {totalBalance >= 0 ? '+' : '−'}{fmt(Math.abs(totalBalance))} ₽
+                    {balancesLoading
+                        ? 'Загрузка…'
+                        : balancesError
+                            ? 'Нет данных'
+                            : `${totalBalance >= 0 ? '+' : '−'}${fmt(Math.abs(totalBalance))} ₽`}
                 </div>
                 <div style={{fontSize: 12, color: 'var(--text-muted)', marginTop: 3}}>
-                    по всем транзакциям · {transactions.length} операций
+                    {balancesError ?? 'По всем счетам · с учётом подтверждённых остатков'}
                 </div>
             </div>
             <div style={{display: 'flex', gap: 24}}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createAccount, updateAccount } from "../../../api/finance/accounts.ts";
 import { AccountForm } from '../forms/AccountForm.jsx';
+import { KnownBalanceForm } from '../forms/KnownBalanceForm.jsx';
 import {FormError} from "../../FormError.jsx";
 import {extractErrorMessage} from "../../../utils/errors.ts";
 
@@ -111,6 +112,11 @@ export function AccountModel({ account, banks = [], onClose, onDelete, onUpdate 
                         </p>
                     )}
 
+                    <KnownBalanceForm
+                        key={account.id}
+                        account={account}
+                        onSaved={onUpdate}
+                    />
                     <FormError>{error}</FormError>
                 </div>
 

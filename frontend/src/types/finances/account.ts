@@ -3,8 +3,10 @@ export interface Account {
     name: string;
     user_id: number;
     account_type: "Обычный" | "Накопительный" | "Инвестиционный";
-    goal_amount?: string;
+    goal_amount?: string | null;
     bank_id: number | null;
+    known_balance: string | null;
+    known_balance_date: string | null;
 }
 
 export interface AccountCreate {
@@ -40,4 +42,14 @@ export interface AccountSavingsTrend {
 
 export interface AccountSavingsTrendFilter {
     months: number;
+}
+
+export interface AccountBalance {
+    account_id: number;
+    account_name: string;
+    balance: string;
+}
+
+export interface AccountKnownBalanceSet {
+    known_balance: string;
 }

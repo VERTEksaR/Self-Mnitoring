@@ -1,9 +1,11 @@
 import datetime
 import logging
 import json
+from decimal import Decimal
 from math import ceil
 from datetime import date
 from typing import List
+from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -15,11 +17,13 @@ from backend.finance_app.app.db.redis import get_redis
 from backend.finance_app.app.dependencies.auth import get_finances
 from backend.finance_app.app.db.session import get_session
 from backend.finance_app.app.db.models import Account, Transaction, ModulesUsers, AccountType
-from backend.finance_app.app.schemas.finances.account import AccountRead, AccountCreate, AccountBalancesRead, AccountChange
+from backend.finance_app.app.schemas.finances.account import AccountRead, AccountCreate, AccountBalancesRead, \
+    AccountChange, AccountKnownBalanceSet, AccountBalanceRead
 from backend.finance_app.app.schemas.common.common import Page, PageNumber, PageSize
 from backend.finance_app.app.utils.check_availability import check_availability
 from backend.finance_app.app.utils.commit import commit_or_conflict
 from backend.finance_app.app.utils.redis_cache_key import make_cache_key, invalidate_cache, safe_get, safe_set
+from backend.finance_app.app.utils.sql_balance import calculate_balance
 
 router = APIRouter()
 
@@ -99,27 +103,41 @@ async def get_trend_savings(months: int = Query(...), session: AsyncSession = De
 
 @router.get("/savings/", status_code=200)
 async def get_savings_accounts(session: AsyncSession = Depends(get_session), current_user: ModulesUsers = Depends(get_finances)):
+    current_date = datetime.datetime.now(
+        ZoneInfo("Europe/Moscow")
+    ).date()
+
+    result = await calculate_balance(session, current_user, current_date)
+
     result_data = await session.execute(
         select(
             Account.id.label('account_id'),
             Account.name.label('account_name'),
             Account.goal_amount,
-            func.coalesce(func.sum(case(
-                (Transaction.replenishment.is_(True), Transaction.amount),
-                (Transaction.replenishment.is_(False), -Transaction.amount),
-                else_=0
-            )), 0).label('balance')
         )
-        .outerjoin(Transaction, (Transaction.account_id == Account.id) & (Transaction.user_id == current_user.user_id))
         .where(
             Account.user_id == current_user.user_id,
             Account.account_type == AccountType.SAVINGS,
         )
-        .group_by(Account.id)
         .order_by(Account.id)
     )
-    rows = result_data.fetchall()
-    return rows
+    balances_by_id = {row.account_id: row.balance for row in result}
+    rows = result_data.all()
+    return [{
+        "account_id": row.account_id,
+        "account_name": row.account_name,
+        "goal_amount": row.goal_amount,
+        "balance": balances_by_id.get(row.account_id, Decimal("0.00")),
+    }
+    for row in rows]
+
+
+@router.get("/balances-at-date/", response_model=List[AccountBalanceRead], status_code=200)
+async def get_balances_at_date(check_date: date, session: AsyncSession = Depends(get_session),
+                               current_user: ModulesUsers = Depends(get_finances)):
+    result = await calculate_balance(session, current_user, check_date)
+
+    return result
 
 
 @router.get("/{account_id}/", response_model=AccountRead, status_code=200)
@@ -189,6 +207,43 @@ async def delete_account(account_id: int, session: AsyncSession = Depends(get_se
                            prefix="accounts",
                            user_id=current_user.user_id)
     return None
+
+
+@router.get("/{account_id}/balance/", response_model=AccountBalanceRead, status_code=200)
+async def get_account_balance(account_id: int, check_date: date, session: AsyncSession = Depends(get_session),
+                              current_user: ModulesUsers = Depends(get_finances)):
+    result = await calculate_balance(session, current_user, check_date, account_id)
+
+    if not result:
+        raise HTTPException(status_code=404, detail="Счёт не найден")
+
+    return result[0]
+
+
+@router.patch("/{account_id}/known-balance/", response_model=AccountRead, status_code=200)
+async def change_known_balance(account_id: int, data: AccountKnownBalanceSet,
+                               current_user: ModulesUsers = Depends(get_finances),
+                               session: AsyncSession = Depends(get_session)):
+    result = await session.execute(
+        select(Account).where((Account.id == account_id) & (Account.user_id == current_user.user_id))
+    )
+    account = result.scalar_one_or_none()
+
+    if not account:
+        logger.error(f"Счет с id {account_id} не был найден")
+        raise HTTPException(status_code=404, detail=f"Счет с id {account_id} не был найден")
+
+    account.known_balance = data.known_balance
+    account.known_balance_date = datetime.datetime.now(
+        ZoneInfo("Europe/Moscow")
+    ).date()
+
+    await session.commit()
+    await session.refresh(account)
+    await invalidate_cache(redis_object=await get_redis(),
+                           prefix="accounts",
+                           user_id=current_user.user_id)
+    return account
 
 
 @router.post("/", response_model=AccountRead, status_code=201)

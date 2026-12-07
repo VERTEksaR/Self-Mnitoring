@@ -1,7 +1,8 @@
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from decimal import Decimal
+from datetime import date
 
 from backend.finance_app.app.db.models import AccountType
 from backend.finance_app.app.schemas.common.common import forbid_null
@@ -21,6 +22,8 @@ class AccountRead(BaseModel):
     account_type: AccountType
     goal_amount: Optional[Decimal] = None
     bank_id: int | None = None
+    known_balance: Decimal | None = None
+    known_balance_date: date | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -39,6 +42,18 @@ class AccountBalancesRead(BaseModel):
     account_name: str
     income: Decimal
     expense: Decimal
+    balance: Decimal
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AccountKnownBalanceSet(BaseModel):
+    known_balance: Decimal = Field(max_digits=12, allow_inf_nan=False, decimal_places=2)
+
+
+class AccountBalanceRead(BaseModel):
+    account_id: int
+    account_name: str
     balance: Decimal
 
     model_config = ConfigDict(from_attributes=True)

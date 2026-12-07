@@ -4,7 +4,9 @@ import { EmptyHint } from "../EmptyHint.jsx";
 import { SECTION_LIMIT } from "../../utils/finance.ts";
 
 
-export function AccountsPanel({ accounts, selectedAccount, onSelect, onAdd }) {
+export function AccountsPanel({ accounts, selectedAccount, onSelect, onAdd,
+    accountBalances = [], balancesLoading, balancesError
+}) {
     const [accExpanded, setAccExpanded] = useState(false);
     const visibleAccounts = accExpanded ? accounts : accounts.slice(0, SECTION_LIMIT);
 
@@ -27,7 +29,12 @@ export function AccountsPanel({ accounts, selectedAccount, onSelect, onAdd }) {
                         {visibleAccounts.map(a => (
                             <AccountItem key={a.id} account={a}
                                 onClick={() => onSelect(a)}
-                                isSelected={selectedAccount?.id === a.id} />
+                                isSelected={selectedAccount?.id === a.id} 
+                                balance={accountBalances.find(
+                                    item => item.account_id === a.id
+                                )?.balance}
+                                balancesLoading={balancesLoading}
+                                balancesError={balancesError}/>
                         ))}
                     </div>
                     {accounts.length > SECTION_LIMIT && (

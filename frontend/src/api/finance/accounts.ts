@@ -1,8 +1,10 @@
 import api from "../api";
 import type {
     Account,
+    AccountBalance,
     AccountChange, AccountCreate,
     AccountFilter,
+    AccountKnownBalanceSet,
     AccountSavings, AccountSavingsTrend,
     AccountSavingsTrendFilter
 } from "../../types/finances/account";
@@ -49,4 +51,16 @@ export async function createAccount(payload: AccountCreate): Promise<Account> {
 export async function updateAccount(account_id: number, payload: AccountChange): Promise<Account> {
     const result = await api.patch(`accounts/${account_id}/`, payload);
     return result.data;
+}
+
+export async function getAccountBalances(checkDate: string): Promise<AccountBalance[]> {
+    const response = await api.get("accounts/balances-at-date/", {
+        params: { check_date: checkDate },
+    });
+    return response.data;
+}
+
+export async function setAccountKnownBalance(accountId: number, payload: AccountKnownBalanceSet): Promise<Account> {
+    const response = await api.patch(`accounts/${accountId}/known-balance/`, payload);
+    return response.data;
 }
